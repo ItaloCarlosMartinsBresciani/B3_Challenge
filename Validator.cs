@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Mail;
 
 namespace InoaChallenge;
 
@@ -27,5 +28,44 @@ public static class Validator{
         }
 
         return null;
+    }
+
+    // voltar os erros da config
+    public static List<string> ValidateConfig(AppConfig configuracao){
+        List<string> erros = new List<string>();
+
+        if (!MailAddress.TryCreate(configuracao.AlertEmail, out _)){
+            erros.Add("AlertEmail deve ser um e-mail válido.");
+        }
+
+        if (configuracao.Smtp == null){
+            erros.Add("Falta a seção Smtp.");
+            return erros;
+        }
+
+        if (string.IsNullOrWhiteSpace(configuracao.Smtp.Host)){
+            erros.Add("Smtp.Host não pode ficar vazio.");
+        }
+
+        // O SmtpClient não funciona com a porta 465
+        if (configuracao.Smtp.Port == 465){
+            erros.Add("Smtp.Port 465 não é suportada. Use a 587.");
+        }else if (configuracao.Smtp.Port < 1 || configuracao.Smtp.Port > 65535){
+            erros.Add("Smtp.Port deve ser um número de 1 a 65535");
+        }//não tem fora desse intervalo
+
+        if (string.IsNullOrWhiteSpace(configuracao.Smtp.Username)){
+            erros.Add("Smtp.Username não pode ficar vazio.");
+        }
+
+        if (string.IsNullOrWhiteSpace(configuracao.Smtp.Password)){
+            erros.Add("Smtp.Password não pode ficar vazio.");
+        }
+
+        if (!MailAddress.TryCreate(configuracao.Smtp.From, out _)){
+            erros.Add("Smtp.From deve ser um e-mail válido.");
+        }
+
+        return erros;
     }
 }

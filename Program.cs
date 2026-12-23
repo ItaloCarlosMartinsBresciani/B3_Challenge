@@ -7,7 +7,7 @@ try{
         return ShowErrors(erroQuantidade);
     }
 
-    string ativo = args[0];
+    string ativo = args[0].ToUpperInvariant();
     string? erroVenda = Validator.ValidatePrice(args[1], "venda", out decimal precoVenda);
     string? erroCompra = Validator.ValidatePrice(args[2], "compra", out decimal precoCompra);
 
@@ -30,11 +30,10 @@ try{
     using HttpClient clienteHttp = new HttpClient();
     clienteHttp.Timeout = TimeSpan.FromSeconds(10);
     QuoteClient clienteCotacao = new QuoteClient(clienteHttp);
-    Quote? cotacao = null;
 
     // O ativo é consultado mesmo com preços inválidos, para mostrar todos os erros juntos
     try{
-        cotacao = await clienteCotacao.GetQuoteAsync(ativo);
+        await clienteCotacao.GetQuoteAsync(ativo);
     }
     catch (TickerNotFoundException ex){
         erros.Add(ex.Message);
@@ -52,14 +51,37 @@ try{
         return ShowErrors(erros);
     }
 
-    // TODO: iniciar o monitoramento
-    Console.WriteLine($"Ativo: {ativo}");
-    Console.WriteLine($"Venda: {precoVenda}");
-    Console.WriteLine($"Compra: {precoCompra}");
-    if (cotacao != null){
-        Console.WriteLine($"Cotação: {cotacao.Preco} (negociada em {cotacao.Horario.LocalDateTime})");
+    AppConfig configuracao = AppConfig.Load();
+    EmailSender enviador = new EmailSender(configuracao.AlertEmail!, configuracao.Smtp!);
+    PriceMonitor monitor = new PriceMonitor(precoVenda, precoCompra);
+
+    TimeSpan intervalo = TimeSpan.FromSeconds(20);
+    Console.WriteLine($"Monitorando {ativo} a cada {intervalo.TotalSeconds} segundos. Aperte Ctrl+C para parar.");
+
+    while (true){
+        try{
+            Quote cotacao = await clienteCotacao.GetQuoteAsync(ativo);
+            PriceSituation situacao = monitor.GetSituation(cotacao.Preco);
+            Console.WriteLine($"{DateTime.Now:HH:mm:ss} {ativo}: {cotacao.Preco} ({situacao})");
+
+            if (monitor.ShouldAlert(cotacao.Preco)){
+                await enviador.SendAlertAsync(ativo, situacao, cotacao, precoVenda, precoCompra);
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss} E-mail enviado.");
+            }
+
+            // Só chega aqui se o envio não falhou
+            monitor.UpdateSituation(cotacao.Preco);
+        }// o ativo já foi validado no início, então aqui é uma falha do Yahoo
+        catch (Exception ex) when (ex is QuoteUnavailableException || ex is TickerNotFoundException || ex is EmailNotSentException){
+            Console.Error.WriteLine($"{DateTime.Now:HH:mm:ss} Aviso: {ex.Message} Nova tentativa em {intervalo.TotalSeconds} segundos.");
+        }
+
+        await Task.Delay(intervalo);
     }
-    return 0;
+}
+catch (ConfigException ex){
+    Console.Error.WriteLine($"Erro: {ex.Message}");
+    return 1;
 }
 catch (Exception ex){
     Console.Error.WriteLine($"Erro inesperado: {ex.Message}");
