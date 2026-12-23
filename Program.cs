@@ -27,14 +27,38 @@ try{
         }
     }
 
+    using HttpClient clienteHttp = new HttpClient();
+    clienteHttp.Timeout = TimeSpan.FromSeconds(10);
+    QuoteClient clienteCotacao = new QuoteClient(clienteHttp);
+    Quote? cotacao = null;
+
+    // O ativo é consultado mesmo com preços inválidos, para mostrar todos os erros juntos
+    try{
+        cotacao = await clienteCotacao.GetQuoteAsync(ativo);
+    }
+    catch (TickerNotFoundException ex){
+        erros.Add(ex.Message);
+    }
+    catch (QuoteUnavailableException ex){
+        Console.Error.WriteLine($"Erro: {ex.Message}");
+
+        // Sem erro de digitação, não faz sentido mostrar o exemplo de uso
+        if (erros.Count == 0){
+            return 1;
+        }
+    }
+
     if (erros.Count > 0){
         return ShowErrors(erros);
     }
 
-    // validar o ativo pelo QuoteClient e iniciar o monitoramento
+    // TODO: iniciar o monitoramento
     Console.WriteLine($"Ativo: {ativo}");
     Console.WriteLine($"Venda: {precoVenda}");
     Console.WriteLine($"Compra: {precoCompra}");
+    if (cotacao != null){
+        Console.WriteLine($"Cotação: {cotacao.Preco} (negociada em {cotacao.Horario.LocalDateTime})");
+    }
     return 0;
 }
 catch (Exception ex){
