@@ -163,5 +163,5 @@ Também por causa do atraso, todo e-mail informa o horário da cotação. Se ela
 
 **O que a IA fez:**
 
-- **Código:** escreveu a estrutura inicial de arquivos do primeiro Commit (a partir das minhas decisões), e me guiou/ajudou a implementar a consulta da cotação e o envio de e-mail de forma automática. Além de me ajudar no tratamento de erros.
+- **Código:** escreveu a estrutura inicial de arquivos do primeiro Commit (a partir das minhas decisões), e me guiou/ajudou a implementar a consulta da cotação e o envio de e-mail de forma automática. Além de me ajudar no tratamento de erros e consulta de boas práticas.
 - **Testes e texto:** executou a comparação entre as APIs, a simulação da folga e os testes do programa, e redigiu este README com base no meu texto de decisões e os outputs de WriteLine, returns (principalmente o do EmailSender.cs para ficar boninitinho akakak) e melhorou alguns comentários.
